@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import contract_support as cs
@@ -68,6 +68,16 @@ class TestExitCodes(unittest.TestCase):
         with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")), redirect_stderr(buf):
             self.assertEqual(tool.main([good()]), 3)
         self.assertIn("RuntimeError: boom", buf.getvalue())
+
+    def test_unexpected_error_message_is_exact_and_argv_passes_through(self):
+        err, out = io.StringIO(), io.StringIO()
+        argv = [good(), "--json"]
+        with mock.patch.object(tool, "_main", side_effect=RuntimeError("boom")) as m, \
+                redirect_stderr(err), redirect_stdout(out):
+            self.assertEqual(tool.main(argv), 3)
+        m.assert_called_once_with(argv)
+        self.assertEqual(err.getvalue(), "http-header-auditor: error: RuntimeError: boom\n")
+        self.assertEqual(out.getvalue(), "")
 
 
 class TestJson(unittest.TestCase):
