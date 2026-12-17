@@ -16,6 +16,8 @@ on:
       mode:
         description: 'mutation: auto (full on Sundays, else changed code only), full or incremental'
         required: false
+        type: choice
+        options: [auto, full, incremental]
         default: 'auto'
 
 # A newer queued run replaces an older one that has not started (ci-supersede-sweeper,
