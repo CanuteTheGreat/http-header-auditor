@@ -92,6 +92,16 @@ class TestJson(unittest.TestCase):
         self.assertEqual(doc["version"], tool.__version__)
         return doc
 
+    def test_json_is_pretty_printed_with_two_space_indent(self):
+        """--json output is indent=2 (kills mutant x__main__mutmut_249, indent=3)."""
+        res = {"url": "u", "final_url": "u", "status_code": 200, "grade": "A", "score": 100, "checks": []}
+        buf = io.StringIO()
+        with mock.patch.object(tool, "audit_url", return_value=res), redirect_stdout(buf):
+            self.assertEqual(tool.main(["--json", "u"]), 0)
+        out = buf.getvalue()
+        self.assertTrue(out.startswith('{\n  "schema_version": 1,\n  "tool": "http-header-auditor",\n'), out)
+        self.assertIn('\n  "results": [\n    {\n      "url": "u",\n', out)
+
     def test_clean(self):
         doc = self.check((good(),), 0)
         self.assertEqual(doc["results"][0]["grade"], "A+")
