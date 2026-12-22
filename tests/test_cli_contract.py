@@ -130,6 +130,21 @@ class TestQuiet(unittest.TestCase):
     def test_without_quiet_the_report_is_printed(self):
         self.assertIn("A+", cli(good())[1])
 
+    def test_report_shows_signed_check_scores_only_when_nonzero(self):
+        """print_report appends ' (+N)' / ' (-N)' for a check with a non-zero score and nothing for 0
+        (kills mutant x_print_report__mutmut_59, which made the suffix never print)."""
+        res = [{"url": "u", "final_url": "u", "status_code": 200, "grade": "B", "score": 80, "checks": [
+            {"status": "OK", "header": "A", "detail": "d", "score": 10},
+            {"status": "WEAK", "header": "B", "detail": "d", "score": -5},
+            {"status": "INFO", "header": "C", "detail": "d", "score": 0}]}]
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            tool.print_report(res)
+        lines = buf.getvalue().splitlines()
+        self.assertIn("  [OK]   A: d (+10)", lines)
+        self.assertIn("  [WEAK] B: d (-5)", lines)
+        self.assertIn("  [INFO] C: d", lines)
+
 
 if __name__ == "__main__":
     unittest.main()
