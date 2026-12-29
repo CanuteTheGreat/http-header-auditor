@@ -52,7 +52,7 @@ scoop install errant-tools/http-header-auditor                 # after: scoop bu
 ```
 
 Or download the single file (stdlib-only Python 3.8+) and run it directly:
-`curl -fsSLO https://errant.solutions/downloads/http_header_auditor.py && python3 http_header_auditor.py --help`.
+`curl -fsSLO https://errant.solutions/downloads/http-header-auditor.py && python3 http-header-auditor.py --help`.
 Every [release](https://git.canutethegreat.com/CanuteTheGreat/http-header-auditor/releases) has a changelog, the wheel, the sdist and a `SHA256SUMS` file.
 The checksums are signed (`SHA256SUMS.asc`). Verify: `gpg --verify SHA256SUMS.asc SHA256SUMS` (key: https://errant.solutions/signing-key.asc, fingerprint `5439 3549 39B9 C055 2A68  E9BB E323 A6A3 AC0A 6506`, also in `keys/release-signing.asc`).
 Not on PyPI yet, so plain `pipx install http-header-auditor` doesn't work until it's published there.
@@ -62,19 +62,35 @@ Not on PyPI yet, so plain `pipx install http-header-auditor` doesn't work until 
 ```
 http-header-auditor https://example.com [https://another.com ...]
 http-header-auditor https://example.com --json
-http-header-auditor https://example.com --fail-on weak        # exit 1 on WEAK too
+http-header-auditor https://example.com --fail-on medium      # exit 1 on WEAK too
 http-header-auditor https://example.com --fail-on-grade B     # exit 1 if the grade is below B
 http-header-auditor https://example.com --fail-on never       # report only
+http-header-auditor https://example.com --timeout 5           # give up on a request after 5 seconds
 ```
 
 Exit codes (the shared Errant Solutions CLI contract, see [docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)):
 
 | Code | Meaning |
 |---|---|
-| 0 | no check at or above `--fail-on` (default `missing`: MISSING or FAIL) and the grade meets `--fail-on-grade` |
+| 0 | no check at or above `--fail-on` (default `high`: MISSING or FAIL) and the grade meets `--fail-on-grade` |
 | 1 | otherwise |
 | 2 | bad usage; also (legacy, kept so existing scripts keep working) a target couldn't be fetched at all (connection or certificate error) and nothing else failed |
 | 3 | unexpected runtime error (message on stderr) |
+
+The legacy code 2 for an unreachable target prints one stderr line, `exit 2 (legacy: unreachable target)`.
+Legacy codes are removed in the next major version, not before 2027-07-01 (the standard code for an
+unreachable target is 3).
+
+`--fail-on LEVEL` takes `high`, `medium`, `low` or `never`. A MISSING or FAIL check is high, a WEAK check is
+medium, OK and INFO are no finding (nothing is rated low, so `low` fails on the same checks as `medium`).
+The default is `high`. The old values still work with the same exit code: `missing` = `high`, `weak` = `medium`.
+
+| `--fail-on` | exit 1 on |
+|---|---|
+| `high` (default; old `missing`) | a MISSING or FAIL check |
+| `medium` (old `weak`) | also a WEAK check |
+| `low` | same as `medium` |
+| `never` | no check |
 
 `--json` prints one object with `schema_version` (currently 1), `tool`, `version`, `exit_code` and `results` (one entry per URL;
 2.0.0 changed this from a bare top-level list, which is now the `results` value). Its JSON Schema is
@@ -82,8 +98,9 @@ Exit codes (the shared Errant Solutions CLI contract, see [docs/CLI-CONTRACT.md]
 code is the whole answer; errors always go to stderr.
 
 `--fail-on-missing-hsts` still works (exit 1 on missing HSTS even with `--fail-on never`);
-`--fail-on-any-missing` is the same as the default. `--timeout N` sets the per-request
-timeout in seconds (default 10). Python 3.8+. 1.x users note: the tool used to exit 0 by
+`--fail-on-any-missing` is the same as `--fail-on high`, even if `--fail-on never` is also given. Both are hidden
+from the option list of the help text and documented in its `Failing` block. `--timeout SECONDS` is the time one request may take
+(default 10). Python 3.8+. 1.x users note: the tool used to exit 0 by
 default; it now fails on MISSING/FAIL checks like the other tools.
 
 ## Why this exists

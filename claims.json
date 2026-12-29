@@ -138,7 +138,11 @@
     "tests/test_cli_contract.py::TestExitCodes::test_findings_is_1",
     "tests/test_cli_contract.py::TestExitCodes::test_bad_args_is_2_with_message_on_stderr",
     "tests/test_cli_contract.py::TestExitCodes::test_unreachable_target_keeps_documented_legacy_code_2",
-    "tests/test_cli_contract.py::TestExitCodes::test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1"
+    "tests/test_cli_contract.py::TestExitCodes::test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1",
+    "tests/test_cli_contract.py::TestFailOn::test_every_value_and_alias",
+    "tests/test_cli_contract.py::TestFailOn::test_legacy_flags_keep_their_exit_code",
+    "tests/test_cli_contract.py::TestFailOn::test_abbreviation_is_an_error",
+    "tests/test_cli_contract.py::TestHelpAndTimeout::test_help_hides_legacy_flags_but_documents_them"
    ],
    "flags": [
     "--fail-on",
@@ -171,9 +175,10 @@
   },
   {
    "id": "timeout",
-   "text": "`--timeout N` sets the per-request\ntimeout",
+   "text": "`--timeout SECONDS` is the time one request may take",
    "tests": [
-    "tests/test_http_header_auditor.py::TestCli::test_timeout_option"
+    "tests/test_http_header_auditor.py::TestCli::test_timeout_option",
+    "tests/test_cli_contract.py::TestHelpAndTimeout::test_timeout_limits_a_slow_server_and_is_validated"
    ],
    "flags": [
     "--timeout"
@@ -224,7 +229,7 @@
   },
   {
    "id": "install-download",
-   "text": "https://errant.solutions/downloads/http_header_auditor.py",
+   "text": "https://errant.solutions/downloads/http-header-auditor.py",
    "tests": [
     "ci/install-channels.sh#https://errant.solutions/downloads/$FILE"
    ]

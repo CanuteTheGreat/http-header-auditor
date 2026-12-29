@@ -364,6 +364,8 @@ class TestCli(unittest.TestCase):
     def test_usage(self):
         self.assertEqual(run().returncode, 2)
         p = run("--help")
+        self.assertEqual(p.returncode, 0)
+        # the two legacy flags are hidden from the option list but documented in the Failing block
         for opt in ("--json", "--timeout", "--fail-on-missing-hsts", "--fail-on-any-missing", "--fail-on", "--fail-on-grade"):
             self.assertIn(opt, p.stdout)
 

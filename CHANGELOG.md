@@ -2,6 +2,15 @@
 
 All notable changes. Versions are git tags; each tag has a Forgejo release with checksums.
 
+## 2.1.0 - 2026-12-29
+
+- Command-line standard of the Errant free tools (docs/CLI-STANDARD.md): `--help` is at most 80 columns, groups the options (Target, Output, Failing, Network), shows examples and one exit-code table; no abbreviations (`--fail` is now an error, not a guess for `--fail-on`); a typo in a flag or a choice says `did you mean ...?`; every error is `http-header-auditor: error: <what> (<what to do>)` on stderr, an unexpected one exits 3 without a traceback; no arguments prints the help on stderr and exits 2.
+- `--fail-on` takes `high|medium|low|never` (default `high`). The old values stay as aliases with the same exit code: `missing` = `high`, `weak` = `medium`. MISSING and FAIL checks are high, WEAK is medium (nothing is rated low, so `low` = `medium`).
+- `--fail-on-any-missing` and `--fail-on-missing-hsts` still work with the same exit code; they are hidden from the option list of `--help` and documented in its text. `--fail-on-grade` is unchanged.
+- `--timeout SECONDS` is a positive number (0, negative and non-numbers are usage errors); the default stays 10.
+- An unreachable target still exits 2 (legacy) and now prints one stderr line, `exit 2 (legacy: unreachable target)`. Legacy codes are removed in the next major version, not before 2027-07-01.
+- Download name is the command name: `http-header-auditor.py`.
+
 ## 2.0.0 - 2026-11-23
 
 - Shared CLI contract across the Errant Solutions tools ([docs/CLI-CONTRACT.md](docs/CLI-CONTRACT.md)): exit 0 clean, 1 findings, 2 usage/input error, 3 unexpected runtime error (an uncaught exception used to be a traceback with exit 1). Exit codes this tool already documented for other cases are kept and marked legacy in the README.

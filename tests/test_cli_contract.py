@@ -56,12 +56,13 @@ class TestExitCodes(unittest.TestCase):
             rc, out, err = cli(*a)
             self.assertEqual(rc, 2, a)
             self.assertEqual(out, "", a)
-            self.assertIn("usage:", err)
+            self.assertIn("http-header-auditor: error:" if a else "usage:", err)
 
     def test_unreachable_target_keeps_documented_legacy_code_2(self):
         rc, out, err = cli(UNREACHABLE)
         self.assertEqual(rc, 2)
         self.assertIn("Could not fetch", out)
+        self.assertEqual(err, "exit 2 (legacy: unreachable target)\n")
 
     def test_unexpected_error_is_3_on_stderr_not_a_traceback_exit_1(self):
         buf = io.StringIO()
@@ -76,8 +77,16 @@ class TestExitCodes(unittest.TestCase):
                 redirect_stderr(err), redirect_stdout(out):
             self.assertEqual(tool.main(argv), 3)
         m.assert_called_once_with(argv)
-        self.assertEqual(err.getvalue(), "http-header-auditor: error: RuntimeError: boom\n")
+        self.assertEqual(err.getvalue().splitlines()[0].split(" (")[0],
+                         "http-header-auditor: error: unexpected RuntimeError: boom")
         self.assertEqual(out.getvalue(), "")
+
+    def test_selftest_crash_is_exit_3_with_one_error_line_and_no_traceback(self):
+        rc, out, err = cs.run_cli(T.TOOL, [good()], env={"SSL_CERT_FILE": T.CA, "ERRANT_SELFTEST_CRASH": "1"})
+        self.assertEqual((rc, out), (3, ""))
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertTrue(err.startswith("http-header-auditor: error: unexpected RuntimeError"), err)
+        self.assertNotIn("Traceback", err)
 
 
 class TestJson(unittest.TestCase):
@@ -121,6 +130,7 @@ class TestJson(unittest.TestCase):
         rc, out, err = cli("--json")
         self.assertEqual((rc, out), (2, ""))
         self.assertIn("usage:", err)
+        self.assertIn("missing required argument", err)
 
     def test_schema_rejects_a_document_without_the_contract_keys(self):
         self.assertNotEqual(cs.validate({"results": []}, SCHEMA), [])
@@ -161,6 +171,96 @@ class TestQuiet(unittest.TestCase):
         self.assertIn("  [OK]   A: d (+10)", lines)
         self.assertIn("  [WEAK] B: d (-5)", lines)
         self.assertIn("  [INFO] C: d", lines)
+
+
+def weak_only():
+    return "https://localhost:%d/referrer-unsafe" % T.ALT_PORT  # a WEAK check, nothing MISSING or FAIL
+
+
+class TestFailOn(unittest.TestCase):
+    """--fail-on high|medium|low|never; the old values missing|weak are aliases with the old exit codes
+    (the expected codes were taken from the 2.0.0 tool run on the same servers)."""
+
+    def codes(self, url, *extra):
+        return cli(url, *extra)[0]
+
+    def test_default_is_high(self):
+        for url, code in ((good(), 0), (weak_only(), 0), (bare(), 1)):
+            self.assertEqual(self.codes(url), code, url)
+            self.assertEqual(self.codes(url, "--fail-on", "high"), code, url)
+
+    def test_every_value_and_alias(self):
+        table = {  # value: (good, weak-only, bare)
+            "high": (0, 0, 1), "missing": (0, 0, 1),
+            "medium": (0, 1, 1), "weak": (0, 1, 1), "low": (0, 1, 1),
+            "never": (0, 0, 0),
+        }
+        for value, codes in table.items():
+            got = (self.codes(good(), "--fail-on", value), self.codes(weak_only(), "--fail-on", value),
+                   self.codes(bare(), "--fail-on", value))
+            self.assertEqual(got, codes, value)
+
+    def test_aliases_equal_their_canonical_value(self):
+        for old, new in (("missing", "high"), ("weak", "medium")):
+            for url in (good(), weak_only(), bare()):
+                self.assertEqual(self.codes(url, "--fail-on", old), self.codes(url, "--fail-on", new), (old, url))
+
+    def test_legacy_flags_keep_their_exit_code(self):
+        self.assertEqual(self.codes(good(), "--fail-on-any-missing"), 0)
+        self.assertEqual(self.codes(bare(), "--fail-on-any-missing"), 1)
+        self.assertEqual(self.codes(bare(), "--fail-on", "never", "--fail-on-any-missing"), 1)
+        self.assertEqual(self.codes(bare(), "--fail-on", "never", "--fail-on-missing-hsts"), 1)
+        self.assertEqual(self.codes(weak_only(), "--fail-on", "never", "--fail-on-missing-hsts"), 0)
+        self.assertEqual(self.codes(weak_only(), "--fail-on-grade", "A+"), 0)
+
+    def test_unknown_value_suggests_and_exits_2(self):
+        rc, out, err = cli(good(), "--fail-on", "mediu")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("did you mean 'medium'", err)
+
+    def test_abbreviation_is_an_error(self):
+        rc, out, err = cli(good(), "--fail", "never")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("unknown option --fail", err)
+        self.assertIn("--fail-on", err)
+
+
+class TestHelpAndTimeout(unittest.TestCase):
+    def test_help_is_at_most_80_columns_even_on_a_wide_terminal(self):
+        rc, out, err = cs.run_cli(T.TOOL, ["--help"], env={"COLUMNS": "200", "NO_COLOR": "1"})
+        self.assertEqual(rc, 0)
+        self.assertLessEqual(max(len(line) for line in out.splitlines()), 80)
+
+    def test_help_hides_legacy_flags_but_documents_them(self):
+        out = cs.run_cli(T.TOOL, ["--help"])[1]
+        options, epilog = out.split("Examples:")[0], out.split("Examples:")[1]
+        for flag in ("--fail-on-any-missing", "--fail-on-missing-hsts"):
+            self.assertNotIn(flag, options)
+            self.assertIn(flag, epilog)
+        self.assertIn("--fail-on-grade GRADE", options)
+        self.assertIn("--timeout SECONDS", options)
+
+    def test_help_summary_and_exit_table(self):
+        out = cs.run_cli(T.TOOL, ["--help"])[1]
+        self.assertIn("\nAudit the security headers of live web sites", out)
+        self.assertIn("Exit codes:\n  0  ", out)
+
+    def test_no_arguments_prints_help_on_stderr_and_exits_2(self):
+        rc, out, err = cli()
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("usage: http-header-auditor", err)
+
+    def test_timeout_limits_a_slow_server_and_is_validated(self):
+        import time
+        t = time.time()
+        rc, out, err = cli("https://localhost:%d/slow" % T.ALT_PORT, "--timeout", "0.5")
+        self.assertEqual(rc, 2)
+        self.assertIn("Could not fetch", out)
+        self.assertLess(time.time() - t, 3.5)
+        for bad in ("0", "-1", "abc"):
+            rc, out, err = cli(good(), "--timeout", bad)
+            self.assertEqual((rc, out), (2, ""), bad)
+            self.assertIn("--timeout", err)
 
 
 if __name__ == "__main__":
