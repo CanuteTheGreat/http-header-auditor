@@ -721,9 +721,8 @@ class ErrantParser(_ec_argparse.ArgumentParser):
             name = tok.split("=", 1)[0] if tok.startswith("--") else tok[:2]
             if name in known:
                 continue
-            near = _ec_difflib.get_close_matches(name, self._ec_flags(), n=2, cutoff=0.6)
-            if not near and name.startswith("--"):
-                near = [f for f in self._ec_flags() if f.startswith(name) or name.startswith(f)][:2]
+            near = [f for f in self._ec_flags() if name.startswith("--") and f.startswith(name)][:3]  # an abbreviation
+            near = near or _ec_difflib.get_close_matches(name, self._ec_flags(), n=2, cutoff=0.6)
             todo = ("did you mean %s? run `%s --help` for all options" % (" or ".join(near), self.prog)
                     if near else self._ec_hint() + " for the options")
             self.fail("unknown option %s" % name, todo)
