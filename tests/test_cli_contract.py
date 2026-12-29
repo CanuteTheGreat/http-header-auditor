@@ -140,6 +140,13 @@ class TestQuiet(unittest.TestCase):
     def test_without_quiet_the_report_is_printed(self):
         self.assertIn("A+", cli(good())[1])
 
+    def test_report_marks_unknown_check_status(self):
+        check = {"status": "UNKNOWN", "header": "X-Test", "detail": "unclassified"}
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            tool.print_report([{"url": "u", "grade": "B", "score": 80, "checks": [check]}])
+        self.assertIn("  [??] X-Test: unclassified", buf.getvalue().splitlines())
+
     def test_report_shows_signed_check_scores_only_when_nonzero(self):
         """print_report appends ' (+N)' / ' (-N)' for a check with a non-zero score and nothing for 0
         (kills mutant x_print_report__mutmut_59, which made the suffix never print)."""
