@@ -1,6 +1,20 @@
 {
  "id": "http-header-auditor",
  "last_full": null,
- "sha": "b01e601b5b8db55c1910ed2257b2a80ab6d23ef4",
- "survivors": []
+ "sha": "3c8006f7777face773178f34a8c783f7b02e6a37",
+ "survivors": [
+  "http_header_auditor.x_errant_positive_seconds__mutmut_14",
+  "http_header_auditor.x_errant_severity_reaches__mutmut_14",
+  "http_header_auditor.x\u01c1ErrantFormatter\u01c1_fill_text__mutmut_37",
+  "http_header_auditor.x\u01c1ErrantFormatter\u01c1_fill_text__mutmut_38",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_23",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_26",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1_ec_check_flags__mutmut_48",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_175",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_177",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_189",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_191",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_29",
+  "http_header_auditor.x\u01c1ErrantParser\u01c1error__mutmut_31"
+ ]
 }
