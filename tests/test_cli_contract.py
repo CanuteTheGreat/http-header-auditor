@@ -87,6 +87,43 @@ class TestExitCodes(unittest.TestCase):
         self.assertEqual(len(err.splitlines()), 1, err)
         self.assertTrue(err.startswith("http-header-auditor: error: unexpected RuntimeError"), err)
         self.assertNotIn("Traceback", err)
+        # the exact wording: the crash reason and the one-line "what to do"
+        self.assertEqual(err.rstrip("\n"),
+                         "http-header-auditor: error: unexpected RuntimeError: forced by ERRANT_SELFTEST_CRASH "
+                         "(this is a bug in http-header-auditor, please report it at "
+                         "https://errant.solutions/contact.html)")
+
+
+class TestParserErrorWording(unittest.TestCase):
+    """The shared ErrantParser.error() / ErrantFormatter wording, pinned exactly (mutation survivors)."""
+
+    def error_line(self, message):
+        parser = tool.ErrantParser(prog="http-header-auditor")
+        err = io.StringIO()
+        with redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            parser.error(message)
+        self.assertEqual(cm.exception.code, 2)
+        return err.getvalue().rstrip("\n")
+
+    def test_unrecognized_argument_names_the_first_one_and_the_help_hint(self):
+        self.assertEqual(self.error_line("unrecognized arguments: --foo bar"),
+                         "http-header-auditor: error: unexpected argument --foo (run `http-header-auditor --help`)")
+
+    def test_option_without_a_value_gets_an_example_and_the_help_hint(self):
+        self.assertEqual(self.error_line("argument --timeout/-t: expected one argument"),
+                         "http-header-auditor: error: --timeout needs a value (for example "
+                         "`http-header-auditor --timeout VALUE`; run `http-header-auditor --help`)")
+
+    def test_invalid_number_names_the_value_and_the_option(self):
+        self.assertEqual(self.error_line("argument --count/-c: invalid int value: 'abc'"),
+                         "http-header-auditor: error: invalid value 'abc' for --count (expected a whole number)")
+
+    def test_help_text_is_wrapped_at_the_given_width(self):
+        fmt = tool.ErrantFormatter("http-header-auditor", width=40)
+        text = "word " * 40
+        lines = fmt._fill_text(text, 40, "  ").splitlines()
+        self.assertGreater(len(lines), 3)
+        self.assertTrue(all(len(ln) <= 40 for ln in lines), lines)
 
 
 class TestJson(unittest.TestCase):
