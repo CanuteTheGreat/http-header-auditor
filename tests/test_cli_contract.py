@@ -257,10 +257,12 @@ class TestHelpAndTimeout(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("Could not fetch", out)
         self.assertLess(time.time() - t, 3.5)
-        for bad in ("0", "-1", "abc"):
+        for bad in ("0", "-1", "abc", "nan", "inf"):
             rc, out, err = cli(good(), "--timeout", bad)
             self.assertEqual((rc, out), (2, ""), bad)
             self.assertIn("--timeout", err)
+            # the message names the rule (pins the ArgumentTypeError text)
+            self.assertIn("must be a number of seconds above 0, e.g. 10", err, bad)
 
 
 if __name__ == "__main__":
